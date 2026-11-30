@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1350px;background:#1B3323;color:#F6EEDD;font-family:-apple-system,"SF Pro Display",sans-serif;position:relative;overflow:hidden}
+.px{font-family:"Press Start 2P",monospace}
+.dots{position:absolute;inset:0;background-image:radial-gradient(#25442F 2px,transparent 2px);background-size:36px 36px;opacity:.9}
+.tag{position:absolute;top:84px;left:84px;font-size:18px;color:#FF6A13;letter-spacing:1px}
+h1{position:absolute;top:140px;left:80px;font-size:66px;line-height:1;color:#5DBB4C}
+h1 b{color:#FF6A13;font-weight:400}
+.sub{position:absolute;top:252px;left:84px;font-size:50px;font-weight:800;line-height:1.12;letter-spacing:-.5px}
+.sub span{color:#FFAA2B}
+.knight{position:absolute;left:300px;top:520px;width:620px;image-rendering:pixelated}
+.ground{position:absolute;left:0;right:0;top:1112px;height:16px;background:repeating-linear-gradient(90deg,#2E7D3A 0 32px,#24622E 32px 64px)}
+.bubble{position:absolute;left:84px;top:470px;background:#F6EEDD;color:#070B08;padding:22px 26px;display:flex;align-items:center;gap:18px;
+  box-shadow:0 0 0 6px #070B08,0 0 0 12px #F6EEDD}
+.bubble:after{content:"";position:absolute;left:100%;top:100%;width:18px;height:18px;margin-top:12px;background:#F6EEDD;box-shadow:24px 24px 0 #F6EEDD}
+.play{width:0;height:0;border-left:22px solid #FF6A13;border-top:14px solid transparent;border-bottom:14px solid transparent}
+.wave{display:flex;align-items:center;gap:6px}
+.wave i{display:block;width:8px;background:#2E7D3A}
+.dur{font-size:20px}
+.stat{position:absolute;left:84px;top:1166px;font-size:36px;color:#FFAA2B;line-height:1.4}
+.stat small{display:block;font-family:-apple-system,sans-serif;font-size:26px;color:#9FB8A2;font-weight:600;margin-top:6px}
+.url{position:absolute;right:84px;bottom:52px;font-size:24px;color:#9FB8A2;font-weight:600}
+</style></head><body>
+<div class="dots"></div>
+<div class="tag px">GRATIS · OPEN SOURCE · MAC</div>
+<h1 class="px">private<b>_</b>squire</h1>
+<div class="sub">Tus audios a texto,<br>sin internet.<br><span>Nada sale de tu Mac.</span></div>
+<div class="bubble"><div class="play"></div><div class="wave" id="w"></div><div class="dur px">3:14</div></div>
+<img class="knight" src="squire.svg">
+<div class="ground"></div>
+<div class="stat px">3 MIN EN 40 S<small>un audio de 3 minutos, transcrito en 40 segundos</small></div>
+<div class="url">github.com/Sebyrz/private_squire</div>
+<script>
+[10,22,34,18,40,26,14,30,44,20,12,28,36,16,24,10].forEach(h=>{const i=document.createElement('i');i.style.height=h+'px';w.appendChild(i)})
+</script></body></html>
