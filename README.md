@@ -2,7 +2,7 @@
 
 Tu escudero privado: transcribe audios y videos en tu Mac. Sin internet, sin cuenta y sin suscripción. El audio no sale de tu computador.
 
-Arrastras un audio de WhatsApp, una nota de voz o la grabación de una reunión al ícono **Transcribir** y te abre el texto.
+Abres **Private Squire**, arrastras o pegas tus grabaciones (audios de WhatsApp, notas de voz, reuniones, videos) y tu escudero las escribe. Después buscas cualquier palabra en todas tus transcripciones y, con un clic en la frase, el audio salta a ese momento.
 
 En un MacBook Air M5, un audio de 3 minutos queda transcrito en 40 segundos.
 
@@ -24,7 +24,14 @@ cd private_squire
 
 ## Usar
 
-**Sin terminal:** arrastra uno o varios archivos a `~/Applications/Transcribir.app`. Queda un `.txt` al lado de cada audio y se abre solo.
+**La interfaz:** abre `Private Squire` en `~/Applications` (o escribe `squire` en la terminal). Se abre en tu navegador, en `127.0.0.1:8765`: una página servida por tu propio Mac, que no está en internet.
+
+- Arrastra los audios, elígelos o pégalos con ⌘V (cópialos en el Finder con ⌘C). También puedes pegar la ruta de un archivo.
+- **Buscar:** escribe una palabra y te muestra cada grabación y cada frase donde aparece, sin importar los tildes.
+- Clic en una frase: el audio salta a ese segundo. Puedes copiar el texto o descargarlo en .txt.
+- La biblioteca vive en `~/.private_squire/biblioteca`, fuera de iCloud.
+
+**Arrastrar al ícono:** suelta un audio encima de `Private Squire` y queda un `.txt` al lado del archivo.
 
 **Con terminal:**
 
@@ -47,9 +54,11 @@ Lee .opus, .ogg, .m4a, .mp3, .wav, .mp4, .mov y todo lo que ffmpeg entienda. Det
 
 - No graba reuniones en vivo: transcribe archivos. Si grabas la reunión, después la transcribe.
 - No separa quién habla.
+- La interfaz queda corriendo en segundo plano. Para apagarla: `pkill -f squire_app.py`.
+- La primera transcripción después de abrirla tarda unos 30 s más mientras carga el modelo.
 
 ---
 
-**English:** private, offline speech-to-text for Apple Silicon Macs. Drag an audio or video onto the app and get a `.txt` next to it. Nothing leaves your machine. Install with `./instalar.sh`, then `transcribir file.m4a`.
+**English:** private, offline speech-to-text for Apple Silicon Macs. Drop or paste recordings into a local web UI, search every word across them and click a line to jump to that moment in the audio. Nothing leaves your machine. Install with `./instalar.sh`, then `transcribir file.m4a`.
 
 MIT · [Sebastián Romero](https://www.linkedin.com/in/sebromerocc/)

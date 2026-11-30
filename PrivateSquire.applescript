@@ -14,7 +14,8 @@ on open archivos
 	end repeat
 end open
 
+-- Doble clic: abre la interfaz en el navegador (queda corriendo en segundo plano)
 on run
-	set elegidos to choose file with prompt "Elige audios o videos para transcribir" with multiple selections allowed
-	open elegidos
+	set squire to quoted form of (POSIX path of (path to home folder) & ".local/bin/squire")
+	do shell script "nohup " & squire & " >/dev/null 2>&1 &"
 end run

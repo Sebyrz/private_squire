@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala private_squire: el comando `transcribir` y la app Transcribir (arrastrar y soltar).
+# Instala private_squire: la interfaz (squire), el comando transcribir y la app Private Squire.
 set -euo pipefail
 
 [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ] || {
@@ -18,7 +18,8 @@ mkdir -p "$CASA" "$BIN" "$HOME/Applications"
 echo "Instalando Whisper para Apple (mlx-whisper)..."
 uv venv --quiet --python 3.12 "$CASA/venv"
 uv pip install --quiet --python "$CASA/venv/bin/python" mlx-whisper
-cp "$AQUI/transcribir.py" "$CASA/transcribir.py"
+cp "$AQUI/transcribir.py" "$AQUI/squire_app.py" "$CASA/"
+rm -rf "$CASA/ui" && cp -R "$AQUI/ui" "$CASA/ui"
 
 FFMPEG_DIR="$(dirname "$(command -v ffmpeg)")"
 cat > "$BIN/transcribir" <<WRAP
@@ -27,9 +28,16 @@ export PATH="$FFMPEG_DIR:\$PATH"
 exec "$CASA/venv/bin/python" "$CASA/transcribir.py" "\$@"
 WRAP
 chmod +x "$BIN/transcribir"
+cat > "$BIN/squire" <<WRAP
+#!/bin/bash
+export PATH="$FFMPEG_DIR:\$PATH"
+exec "$CASA/venv/bin/python" "$CASA/squire_app.py" "\$@"
+WRAP
+chmod +x "$BIN/squire"
 
 # App de arrastrar y soltar
-osacompile -o "$HOME/Applications/Transcribir.app" "$AQUI/Transcribir.applescript" >/dev/null
+rm -rf "$HOME/Applications/Transcribir.app" "$HOME/Applications/Private Squire.app"
+osacompile -o "$HOME/Applications/Private Squire.app" "$AQUI/PrivateSquire.applescript" >/dev/null
 
 echo "Descargando el modelo una sola vez (~1,6 GB)..."
 "$CASA/venv/bin/python" -c "from huggingface_hub import snapshot_download as d; d('mlx-community/whisper-large-v3-turbo')" >/dev/null
@@ -41,5 +49,6 @@ esac
 
 echo
 echo "Listo. Desde ahora no necesita internet."
-echo "  · Arrastra un audio a ~/Applications/Transcribir.app"
-echo "  · O en la terminal: transcribir audio.opus"
+echo "  · Abre Private Squire (en ~/Applications): se abre en tu navegador"
+echo "  · O arrastra un audio encima del ícono"
+echo "  · O en la terminal: squire  ·  transcribir audio.opus"

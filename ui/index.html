@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>private_squire</title>
+<link rel="icon" href="buho.svg">
+<style>
+@font-face{font-family:"Pixel";src:url(fonts/PressStart2P-Regular.ttf)}
+:root{--fondo:#0E2216;--panel:#081810;--linea:#030805;--verde:#36E0E8;--verde2:#1F5C36;--naranjo:#36E0E8;--ambar:#9BF3F7;--crema:#E8F1EA;--gris:#8FAE98}
+*{box-sizing:border-box;margin:0}
+body{background:var(--fondo);color:var(--crema);font:17px/1.5 -apple-system,"SF Pro Text",system-ui,sans-serif;min-height:100vh;
+  background-image:radial-gradient(#16331F 2px,transparent 2px);background-size:32px 32px}
+.px{font-family:"Pixel",monospace;letter-spacing:.5px}
+main{max-width:860px;margin:0 auto;padding:36px 24px 80px}
+header{display:flex;align-items:center;gap:18px;margin-bottom:28px}
+header img{width:64px;image-rendering:pixelated}
+header h1{font-size:26px;color:var(--verde);font-weight:400}
+header h1 b{color:var(--naranjo);font-weight:400}
+header p{color:var(--gris);font-size:15px;margin-top:8px}
+.marco{background:var(--panel);box-shadow:0 0 0 4px var(--linea),0 0 0 8px var(--verde2);margin:8px}
+
+#zona{padding:40px 24px;text-align:center;cursor:pointer;transition:background .1s}
+#zona.encima{background:#103A2A}
+#zona h2{font-size:18px;color:var(--ambar);font-weight:400;line-height:1.6}
+#zona p{margin-top:14px;color:var(--crema)}
+#zona small{display:block;margin-top:10px;color:var(--gris);font-size:14px}
+.btn{font-family:"Pixel",monospace;font-size:12px;background:var(--verde);color:var(--linea);border:0;padding:12px 16px;cursor:pointer;
+  box-shadow:0 0 0 3px var(--linea),4px 4px 0 3px var(--linea);margin:4px 6px}
+.btn:hover{background:var(--ambar)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 3px var(--linea)}
+.btn.naranjo{background:var(--naranjo)}
+.btn.chico{font-size:10px;padding:9px 12px;background:var(--crema)}
+.btn.chico:hover{background:var(--ambar)}
+
+#buscar{display:flex;align-items:center;gap:12px;padding:6px 16px;margin-top:34px}
+#buscar label{font-size:12px;color:var(--verde)}
+#q{flex:1;background:transparent;border:0;color:var(--crema);font:20px -apple-system,system-ui,sans-serif;padding:14px 0;outline:none}
+#q::placeholder{color:#6E8A73}
+#cuenta{color:var(--gris);font-size:14px;margin:18px 10px 6px}
+
+.item{margin-top:22px}
+.fila{display:flex;gap:16px;align-items:center;padding:16px 18px;cursor:pointer}
+.fila:hover{background:#0D2A1A}
+.fila .nombre{font-weight:700;font-size:17px;word-break:break-all}
+.fila .meta{color:var(--gris);font-size:14px}
+.fila .izq{flex:1;min-width:0}
+.chip{font-family:"Pixel",monospace;font-size:10px;padding:7px 9px;background:var(--verde);color:var(--linea);white-space:nowrap}
+.chip.cola{background:var(--gris)}
+.chip.trab{background:#FFC857}
+.chip.error{background:#FF6B5B}
+.barra{height:12px;background:var(--linea);margin-top:10px;position:relative;overflow:hidden}
+.barra i{position:absolute;top:0;bottom:0;left:0;background:repeating-linear-gradient(90deg,var(--ambar) 0 12px,transparent 12px 16px);transition:width 1s linear}
+.trozos{padding:0 18px 14px}
+.trozo{display:block;width:100%;text-align:left;background:none;border:0;color:var(--crema);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:6px 0;cursor:pointer}
+.trozo:hover{color:var(--ambar)}
+.t{font-family:"Pixel",monospace;font-size:10px;color:#4FA66B;margin-right:10px}
+mark{background:var(--naranjo);color:var(--linea);padding:0 2px}
+.detalle{border-top:4px solid var(--linea);padding:18px}
+.detalle audio{width:100%;margin-bottom:14px}
+.acciones{display:flex;flex-wrap:wrap;gap:4px;margin:0 -6px 14px}
+.texto .trozo.ahora{color:var(--ambar)}
+.vacio{text-align:center;padding:50px 20px;color:var(--gris)}
+.vacio img{width:120px;image-rendering:pixelated;display:block;margin:0 auto 18px}
+#aviso{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--crema);color:var(--linea);padding:14px 20px;
+  box-shadow:0 0 0 4px var(--linea);font-weight:600;display:none;max-width:90vw}
+footer{margin-top:40px;text-align:center;color:#6E8A73;font-size:13px}
+footer button{background:none;border:0;color:var(--gris);text-decoration:underline;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="buho.svg" alt="">
+    <div>
+      <h1 class="px">private<b>_</b>squire</h1>
+      <p>Tus audios a texto. Todo se queda en este Mac.</p>
+    </div>
+  </header>
+
+  <div id="zona" class="marco" tabindex="0">
+    <h2 class="px">ARRASTRA TUS AUDIOS</h2>
+    <p>o <button class="btn" id="elegir" type="button">ELEGIR ARCHIVOS</button> o pégalos con <b>⌘V</b></p>
+    <small>Audios de WhatsApp, notas de voz, reuniones grabadas, videos.</small>
+    <input id="archivos" type="file" multiple accept="audio/*,video/*,.opus,.ogg,.m4a,.amr" hidden>
+  </div>
+
+  <div id="buscar" class="marco">
+    <label class="px" for="q">BUSCAR</label>
+    <input id="q" type="search" placeholder="una palabra que alguien dijo…" autocomplete="off">
+  </div>
+  <div id="cuenta"></div>
+  <div id="lista"></div>
+
+  <footer>Tus grabaciones están en tu Mac. <button id="carpeta">Abrir la carpeta</button></footer>
+</main>
+<div id="aviso"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let items = [], abierto = null, q = "";
+
+const reloj = s => { s = Math.floor(s||0); const m = Math.floor(s/60), h = Math.floor(m/60);
+  return (h ? h + ":" + String(m%60).padStart(2,"0") : m) + ":" + String(s%60).padStart(2,"0"); };
+const fecha = t => new Date(t*1000).toLocaleString("es-CL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sinTildes = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+
+function aviso(txt){ const a=$("#aviso"); a.textContent=txt; a.style.display="block"; clearTimeout(a._t); a._t=setTimeout(()=>a.style.display="none",3500); }
+
+function resaltar(texto, palabras){
+  if(!palabras.length) return esc(texto);
+  const base = sinTildes(texto); let marcas = [];
+  palabras.forEach(p => { let i = base.indexOf(p); while(i>-1){ marcas.push([i,i+p.length]); i = base.indexOf(p,i+1);} });
+  marcas.sort((a,b)=>a[0]-b[0]); let out="", pos=0;
+  for(const [a,b] of marcas){ if(a<pos) continue; out += esc(texto.slice(pos,a)) + "<mark>" + esc(texto.slice(a,b)) + "</mark>"; pos=b; }
+  return out + esc(texto.slice(pos));
+}
+
+function chip(d){
+  if(d.estado==="listo") return `<span class="chip">LISTO</span>`;
+  if(d.estado==="transcribiendo") return `<span class="chip trab">ESCRIBIENDO</span>`;
+  if(d.estado==="error") return `<span class="chip error">ERROR</span>`;
+  return `<span class="chip cola">EN COLA</span>`;
+}
+
+function avance(d){
+  if(d.estado!=="transcribiendo") return "";
+  const estimado = Math.max(8, (d.duracion||60)/5), pasado = Date.now()/1000 - (d.inicio||Date.now()/1000);
+  const pct = Math.min(95, pasado/estimado*100);
+  return `<div class="barra"><i style="width:${pct}%"></i></div>`;
+}
+
+function pintar(){
+  const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
+  let visibles = items;
+  if(palabras.length) visibles = items.filter(d => d.texto && palabras.every(p => sinTildes(d.texto + " " + d.nombre).includes(p)));
+  $("#cuenta").textContent = !items.length ? "" : palabras.length
+    ? `${visibles.length} de ${items.length} grabaciones dicen “${q.trim()}”`
+    : `${items.length} grabacion${items.length===1?"":"es"}`;
+  if(!items.length){ $("#lista").innerHTML = `<div class="vacio"><img src="buho.svg" alt="">Tu escudero espera su primera grabación.</div>`; return; }
+  if(!visibles.length){ $("#lista").innerHTML = `<div class="vacio">Nada dice “${esc(q.trim())}”. Prueba con otra palabra.</div>`; return; }
+  $("#lista").innerHTML = visibles.map(d => {
+    let trozos = "";
+    if(palabras.length && d.segmentos){
+      const hits = d.segmentos.filter(s => palabras.some(p => sinTildes(s.texto).includes(p))).slice(0,4);
+      trozos = `<div class="trozos">` + hits.map(s => `<button class="trozo" data-id="${d.id}" data-ini="${s.ini}"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</button>`).join("") + `</div>`;
+    }
+    const det = abierto===d.id ? detalle(d, palabras) : "";
+    return `<div class="item marco" id="i-${d.id}">
+      <div class="fila" data-abrir="${d.id}">
+        <div class="izq"><div class="nombre">${esc(d.nombre)}</div>
+          <div class="meta">${fecha(d.creado)} · ${reloj(d.duracion)}${d.segundos?` · transcrito en ${Math.round(d.segundos)} s`:""}</div>
+          ${avance(d)}${d.error?`<div class="meta">${esc(d.error)}</div>`:""}</div>
+        ${chip(d)}
+      </div>${det ? "" : trozos}${det}</div>`;
+  }).join("");
+}
+
+function detalle(d, palabras){
+  if(d.estado!=="listo") return `<div class="detalle">${d.estado==="error"?"No se pudo transcribir.":"Tu escudero está escribiendo. Aparece aquí cuando termine."}
+    <div class="acciones" style="margin-top:12px"><button class="btn chico" data-borrar="${d.id}">BORRAR</button></div></div>`;
+  return `<div class="detalle">
+    <audio controls preload="metadata" src="/api/audio/${d.id}" id="a-${d.id}"></audio>
+    <div class="acciones">
+      <button class="btn chico" data-copiar="${d.id}">COPIAR TEXTO</button>
+      <a class="btn chico" href="/api/txt/${d.id}" style="text-decoration:none;color:var(--linea);display:inline-block">DESCARGAR .TXT</a>
+      <button class="btn chico" data-borrar="${d.id}">BORRAR</button>
+    </div>
+    <div class="texto">${(d.segmentos||[]).map(s => `<button class="trozo" data-id="${d.id}" data-ini="${s.ini}"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</button>`).join("")}</div>
+  </div>`;
+}
+
+async function cargar(){
+  try { items = await (await fetch("/api/lista")).json(); } catch(e){ return; }
+  if(document.activeElement && document.activeElement.tagName==="AUDIO") return;
+  const sonando = abierto && $(`#a-${abierto}`) && !$(`#a-${abierto}`).paused;
+  if(!sonando) pintar();
+}
+
+async function subir(archivos){
+  archivos = [...archivos]; if(!archivos.length) return;
+  aviso(`Subiendo ${archivos.length} archivo${archivos.length>1?"s":""}…`);
+  for(const f of archivos){
+    const r = await fetch("/api/subir",{method:"POST",headers:{"X-Nombre":encodeURIComponent(f.name)},body:f});
+    if(!r.ok){ aviso((await r.json()).error || "No se pudo subir " + f.name); }
+  }
+  q=""; $("#q").value=""; await cargar(); aviso("Listo, tu escudero ya está escribiendo.");
+}
+
+const zona = $("#zona");
+zona.onclick = e => { if(e.target.id!=="elegir") $("#archivos").click(); };
+$("#elegir").onclick = () => $("#archivos").click();
+$("#archivos").onchange = e => { subir(e.target.files); e.target.value=""; };
+["dragenter","dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); zona.classList.add("encima"); }));
+["dragleave","drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if(ev==="drop"||e.target===zona) zona.classList.remove("encima"); }));
+document.addEventListener("drop", e => subir(e.dataTransfer.files));
+document.addEventListener("paste", async e => {
+  if(e.target.id==="q") return;
+  if(e.clipboardData.files.length){ e.preventDefault(); return subir(e.clipboardData.files); }
+  const txt = e.clipboardData.getData("text").trim();
+  if(/^[\/~]/.test(txt)){
+    e.preventDefault();
+    const r = await fetch("/api/ruta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ruta:txt})});
+    if(r.ok){ await cargar(); aviso("Listo, tu escudero ya está escribiendo."); } else aviso((await r.json()).error);
+  } else if(txt) aviso("Pega un archivo de audio (cópialo en el Finder con ⌘C) o su ruta.");
+});
+
+$("#q").oninput = e => { q = e.target.value; pintar(); };
+$("#carpeta").onclick = () => fetch("/api/carpeta",{method:"POST"});
+
+$("#lista").addEventListener("click", async e => {
+  const t = e.target.closest("[data-abrir],[data-ini],[data-copiar],[data-borrar]"); if(!t) return;
+  if(t.dataset.abrir){ abierto = abierto===t.dataset.abrir ? null : t.dataset.abrir; return pintar(); }
+  if(t.dataset.ini){
+    const id = t.dataset.id; if(abierto!==id){ abierto=id; pintar(); }
+    const a = $(`#a-${id}`); if(!a) return;
+    a.currentTime = parseFloat(t.dataset.ini); a.play();
+    return;
+  }
+  if(t.dataset.copiar){ const d = items.find(x=>x.id===t.dataset.copiar); await navigator.clipboard.writeText(d.texto||""); return aviso("Texto copiado."); }
+  if(t.dataset.borrar){
+    const d = items.find(x=>x.id===t.dataset.borrar);
+    if(!confirm(`¿Borrar “${d.nombre}” y su transcripción? No se puede deshacer.`)) return;
+    await fetch(`/api/borrar/${d.id}`,{method:"POST"}); abierto=null; await cargar(); aviso("Borrado.");
+  }
+});
+
+// la frase que va sonando se marca en naranjo
+document.addEventListener("timeupdate", e => {
+  const a = e.target; if(a.tagName !== "AUDIO") return;
+  const lineas = [...a.closest(".detalle").querySelectorAll(".texto .trozo")];
+  let actual = null;
+  for(const l of lineas) if(parseFloat(l.dataset.ini) <= a.currentTime + 0.1) actual = l;
+  lineas.forEach(l => l.classList.toggle("ahora", l === actual));
+}, true);
+
+cargar();
+setInterval(() => { if(items.some(d => d.estado==="en cola"||d.estado==="transcribiendo")) cargar(); }, 1500);
+window.addEventListener("focus", cargar);
+</script>
+</body>
+</html>
