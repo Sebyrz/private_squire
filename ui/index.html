@@ -77,6 +77,14 @@ mark{background:var(--naranjo);color:var(--linea);padding:0 2px}
 .medidor i{display:block;width:110px;height:10px;background:var(--linea);position:relative}
 .medidor i b{position:absolute;left:0;top:0;bottom:0;background:var(--verde);width:0}
 .chip.vivo{background:#FF5D5D}
+#visor{flex-basis:100%;background:var(--linea);padding:18px 20px;max-height:300px;overflow:auto;font-size:21px;line-height:1.5;min-height:120px}
+#visor .linea{margin-bottom:6px}
+#visor .linea.nueva{animation:entra .6s steps(3)}
+@keyframes entra{from{color:var(--verde)}to{color:var(--crema)}}
+#visor-cola{color:var(--gris);font-size:16px}
+.cursor{color:var(--verde);animation:late 1s steps(2) infinite}
+#esc-paso{flex-basis:100%;padding:14px 16px;background:var(--linea);font-size:16px}
+#esc-paso.error{color:#FF8A8A;font-weight:600}
 .vacio img{width:120px;image-rendering:pixelated;display:block;margin:0 auto 18px}
 #aviso{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--crema);color:var(--linea);padding:14px 20px;
   box-shadow:0 0 0 4px var(--linea);font-weight:600;display:none;max-width:90vw}
@@ -104,15 +112,17 @@ footer button{background:none;border:0;color:var(--gris);text-decoration:underli
   <div id="escucha" class="marco">
     <div id="esc-quieto" style="display:contents">
       <button class="btn rojo" id="activar" type="button">● ACTIVAR ESCUCHA</button>
-      <div class="info"><b>Escucha en vivo.</b> Tu micrófono y, si quieres, el audio de una pestaña de Chrome (Meet, YouTube, una llamada). El texto aparece cada 30 segundos.
+      <div class="info"><b>Escucha en vivo.</b> Tu micrófono y, si quieres, el audio de una pestaña de Chrome (Meet, YouTube, una llamada). Las palabras van apareciendo mientras hablas.
         <label><input type="checkbox" id="con-pestana" checked> Sumar el audio de una pestaña o del computador</label></div>
     </div>
     <div id="esc-activo" style="display:none;flex:1;align-items:center;gap:20px;flex-wrap:wrap">
       <div class="info"><div class="px" style="font-size:14px;color:var(--crema)"><span class="punto"></span>ESCUCHANDO <span id="esc-reloj">0:00</span></div>
-        <div id="esc-guardado" style="margin-top:6px;color:var(--crema)">Escuchando. Guarda un trozo cada 30 segundos.</div>
+        <div id="esc-guardado" style="margin-top:6px;color:var(--crema)">Escuchando. Guarda cada 10 segundos.</div>
         <div class="medidor"><span>Micrófono <i><b id="m-mic"></b></i></span><span id="m-pes-c">Pestaña <i><b id="m-pes"></b></i></span></div></div>
       <button class="btn" id="detener" type="button">■ DETENER</button>
+      <div id="visor"><div id="visor-texto"></div><div id="visor-cola"><span class="cursor">▌</span> escuchando…</div></div>
     </div>
+    <div id="esc-paso" style="display:none"></div>
   </div>
 
   <div id="buscar" class="marco">
@@ -193,7 +203,7 @@ function detalle(d, palabras){
   if(d.estado==="escuchando"||d.estado==="cerrando"){
     const lineas = (d.segmentos||[]).map(s => `<div class="trozo"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</div>`).join("");
     return `<div class="detalle"><div class="texto">${lineas || ""}</div>
-      <div class="meta" style="margin-top:10px">${d.estado==="escuchando" ? "Escuchando. El texto aparece cada 30 segundos." : "Juntando el audio. Queda listo en unos segundos."}</div></div>`;
+      <div class="meta" style="margin-top:10px">${d.estado==="escuchando" ? "Escuchando. Mira el visor de arriba." : "Juntando el audio. Queda listo en unos segundos."}</div></div>`;
   }
   if(d.estado!=="listo") return `<div class="detalle">${d.estado==="error"?"No se pudo transcribir.":"Tu escudero está escribiendo. Aparece aquí cuando termine."}
     <div class="acciones" style="margin-top:12px"><button class="btn chico" data-borrar="${d.id}">BORRAR</button></div></div>`;
@@ -213,6 +223,7 @@ async function cargar(){
   if(document.activeElement && document.activeElement.tagName==="AUDIO") return;
   const sonando = abierto && $(`#a-${abierto}`) && !$(`#a-${abierto}`).paused;
   if(!sonando) pintar();
+  pintarVisor();
 }
 
 async function subir(archivos){
@@ -243,7 +254,7 @@ document.addEventListener("paste", async e => {
   } else if(txt) aviso("Pega un archivo de audio (cópialo en el Finder con ⌘C) o su ruta.");
 });
 
-$("#q").oninput = e => { q = e.target.value; pintar(); };
+$("#q").oninput = e => { q = e.target.value; pintar(); if(oido){ oido.vistos = 0; pintarVisor(); oido.vistos = (items.find(x=>x.id===oido.id)?.segmentos||[]).length; } };
 $("#carpeta").onclick = () => fetch("/api/carpeta",{method:"POST"});
 
 $("#lista").addEventListener("click", async e => {
@@ -276,7 +287,7 @@ cargar();
 setInterval(() => { if(items.some(d => ["en cola","transcribiendo","escuchando","cerrando"].includes(d.estado))) cargar(); }, 1500);
 
 // ---------- Escucha en vivo ----------
-const TROZO_MS = Number(localStorage.getItem("trozoMs")) || 30000;  // se puede acortar para probar
+const TROZO_MS = Number(localStorage.getItem("trozoMs")) || 10000;  // trozos de 10 s: casi en vivo
 let oido = null;  // {id, ctx, dest, fuentes, rec, inicioTrozo, t0, pico, timer}
 
 function medir(analizador){
@@ -286,46 +297,84 @@ function medir(analizador){
   return Math.sqrt(suma/buf.length);
 }
 
+function paso(txt, error){
+  const p = $("#esc-paso");
+  p.style.display = txt ? "block" : "none"; p.textContent = txt || ""; p.classList.toggle("error", !!error);
+}
+
 async function activar(){
+  // El mezclador se crea en el mismo clic: si no, Chrome lo deja en pausa y graba silencio.
+  const ctx = new AudioContext(); ctx.resume();
   let mic = null, pes = null;
-  try { mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
-  catch(e){ aviso("No tengo permiso para el micrófono. Sigo solo con la pestaña."); }
-  if($("#con-pestana").checked){
-    try {
-      pes = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, systemAudio:"include", selfBrowserSurface:"exclude"});
-      if(!pes.getAudioTracks().length){ pes.getTracks().forEach(t=>t.stop()); pes = null;
-        aviso("No llegó audio: al elegir la pestaña, activa “Compartir audio”."); }
-    } catch(e){ pes = null; }
-  }
-  if(!mic && !pes) return aviso("No hay nada que escuchar: da permiso al micrófono o comparte una pestaña con audio.");
-
-  const ctx = new AudioContext(), dest = ctx.createMediaStreamDestination(), fuentes = {};
-  for(const [nombre, flujo] of [["mic", mic], ["pes", pes]]){
-    if(!flujo) continue;
-    const src = ctx.createMediaStreamSource(new MediaStream(flujo.getAudioTracks()));
-    const an = ctx.createAnalyser(); an.fftSize = 1024;
-    src.connect(an); src.connect(dest);
-    fuentes[nombre] = {flujo, an};
-  }
-  if(pes) pes.getVideoTracks()[0].onended = () => aviso("Dejaste de compartir la pestaña. Sigo con el micrófono.");
-  $("#m-pes-c").style.display = pes ? "flex" : "none";
-
-  const d = await (await fetch("/api/escucha",{method:"POST"})).json();
-  oido = {id:d.id, ctx, dest, fuentes, t0:Date.now(), pico:0};
-  abierto = d.id; q = ""; $("#q").value = "";
-  $("#esc-quieto").style.display = "none"; $("#esc-activo").style.display = "flex";
-  modoVivo(true);
-  oido.timer = setInterval(() => {
-    $("#esc-reloj").textContent = reloj((Date.now()-oido.t0)/1000);
-    if(oido.guardados) $("#esc-guardado").textContent =
-      `Guardado hace ${Math.round((Date.now()-oido.ultimo)/1000)} s · ${oido.guardados} trozo${oido.guardados>1?"s":""} guardado${oido.guardados>1?"s":""} en tu Mac`;
-    for(const [n, f] of Object.entries(oido.fuentes)){
-      const nivel = medir(f.an); oido.pico = Math.max(oido.pico, nivel);
-      const b = $(n==="mic" ? "#m-mic" : "#m-pes"); if(b) b.style.width = Math.min(100, nivel*400) + "%";
+  try {
+    paso("1 · Pidiendo el micrófono…");
+    try { mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+    catch(e){ paso("No tengo el micrófono (" + e.name + "). En Ajustes del Sistema → Privacidad y seguridad → Micrófono, activa Google Chrome.", true); }
+    if($("#con-pestana").checked){
+      paso("2 · Chrome te muestra una ventana: elige la pestaña (Meet, YouTube…) y activa “Compartir audio”. Si no quieres, aprieta Cancelar y sigo solo con el micrófono.");
+      try {
+        pes = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, systemAudio:"include", selfBrowserSurface:"exclude"});
+        if(!pes.getAudioTracks().length){ pes.getTracks().forEach(t=>t.stop()); pes = null;
+          aviso("Esa pestaña no trajo audio: la próxima vez activa “Compartir audio”. Sigo con el micrófono."); }
+      } catch(e){ pes = null; }
     }
-  }, 120);
-  nuevoTrozo();
-  await cargar();
+    if(!mic && !pes){ ctx.close(); return paso("No hay nada que escuchar: da permiso al micrófono o comparte una pestaña con audio.", true); }
+
+    const dest = ctx.createMediaStreamDestination(), fuentes = {};
+    for(const [nombre, flujo] of [["mic", mic], ["pes", pes]]){
+      if(!flujo) continue;
+      const src = ctx.createMediaStreamSource(new MediaStream(flujo.getAudioTracks()));
+      const an = ctx.createAnalyser(); an.fftSize = 1024;
+      src.connect(an); src.connect(dest);
+      fuentes[nombre] = {flujo, an};
+    }
+    await ctx.resume();
+    if(pes) pes.getVideoTracks()[0].onended = () => aviso("Dejaste de compartir la pestaña. Sigo con el micrófono.");
+    $("#m-pes-c").style.display = pes ? "flex" : "none";
+    $("#m-mic").parentNode.parentNode.style.display = mic ? "flex" : "none";
+
+    const r = await fetch("/api/escucha",{method:"POST"});
+    if(!r.ok) throw new Error("private_squire no respondió (" + r.status + "). Cierra esta pestaña y abre la app de nuevo.");
+    const d = await r.json();
+    oido = {id:d.id, ctx, dest, fuentes, t0:Date.now(), pico:0, vistos:0};
+    paso("");
+    abierto = d.id;
+    $("#visor-texto").innerHTML = "";
+    $("#esc-quieto").style.display = "none"; $("#esc-activo").style.display = "flex";
+    modoVivo(true);
+    oido.timer = setInterval(() => {
+      $("#esc-reloj").textContent = reloj((Date.now()-oido.t0)/1000);
+      if(oido.guardados) $("#esc-guardado").textContent =
+        `Guardado hace ${Math.round((Date.now()-oido.ultimo)/1000)} s · ${oido.guardados} trozo${oido.guardados>1?"s":""} en tu Mac`;
+      for(const [n, f] of Object.entries(oido.fuentes)){
+        const nivel = medir(f.an); oido.pico = Math.max(oido.pico, nivel);
+        const b = $(n==="mic" ? "#m-mic" : "#m-pes"); if(b) b.style.width = Math.min(100, nivel*400) + "%";
+      }
+    }, 120);
+    nuevoTrozo();
+    await cargar();
+  } catch(e){
+    paso("⚠ " + e.message, true);
+    try { ctx.close(); } catch(_){}
+    [mic, pes].forEach(f => f && f.getTracks().forEach(t => t.stop()));
+  }
+}
+
+// Visor en vivo: muestra lo que va llegando y avisa si aparece la palabra buscada
+function pintarVisor(){
+  if(!oido) return;
+  const d = items.find(x => x.id === oido.id); if(!d) return;
+  const segs = d.segmentos || [], palabras = sinTildes(q).split(/\s+/).filter(Boolean);
+  const caja = $("#visor"), abajo = caja.scrollTop + caja.clientHeight >= caja.scrollHeight - 30;
+  $("#visor-texto").innerHTML = segs.map((s, i) =>
+    `<div class="linea${i >= oido.vistos ? " nueva" : ""}"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto, palabras)}</div>`).join("");
+  const nuevos = segs.slice(oido.vistos);
+  if(palabras.length && nuevos.some(s => palabras.some(p => sinTildes(s.texto).includes(p))))
+    aviso(`🦉 Dijeron “${q.trim()}”`);
+  oido.vistos = segs.length;
+  const pend = (d.trozos||0) - (d.trozos_listos||0);
+  $("#visor-cola").innerHTML = `<span class="cursor">▌</span> ` + (pend > 0 ? "escribiendo lo último…" : "escuchando…");
+  if(abajo) caja.scrollTop = caja.scrollHeight;
 }
 
 function nuevoTrozo(){
@@ -360,7 +409,7 @@ function modoVivo(si){
   $("#estado-buho").classList.toggle("vivo", si);
   $("#estado-buho").textContent = si ? "● El búho está escuchando y guardando." : "El búho duerme: no está escuchando nada. Tus audios a texto, todo se queda en este Mac.";
   document.title = si ? "● Escuchando · private_squire" : "private_squire";
-  if(!si) $("#esc-guardado").textContent = "Escuchando. Guarda un trozo cada 30 segundos.";
+  if(!si) $("#esc-guardado").textContent = "Escuchando. Guarda cada 10 segundos.";
 }
 
 function detener(){

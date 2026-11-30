@@ -31,7 +31,7 @@ cd private_squire
 - Clic en una frase: el audio salta a ese segundo. Puedes copiar el texto o descargarlo en .txt.
 - La biblioteca vive en `~/.private_squire/biblioteca`, fuera de iCloud.
 
-**Activar escucha (en vivo):** aprieta **● ACTIVAR ESCUCHA**. Escucha tu micrófono y, si dejas marcada la opción, el audio de una pestaña de Chrome (Meet, YouTube, una llamada): Chrome te pide elegir la pestaña y hay que activar *Compartir audio*. Mientras escucha, el búho se despierta con un punto rojo, el marco se pone rojo y la pestaña dice "● Escuchando". Cada 30 segundos guarda un trozo en tu Mac y el texto va apareciendo. Al detener, el búho vuelve a dormir y queda una grabación completa que puedes escuchar y buscar.
+**Activar escucha (en vivo):** aprieta **● ACTIVAR ESCUCHA**. Escucha tu micrófono y, si dejas marcada la opción, el audio de una pestaña de Chrome (Meet, YouTube, una llamada): Chrome te pide elegir la pestaña y hay que activar *Compartir audio*. Mientras escucha, el búho se despierta con un punto rojo, el marco se pone rojo y la pestaña dice "● Escuchando". Cada 10 segundos guarda un trozo en tu Mac y las palabras van apareciendo en un visor en vivo. Si escribes una palabra en el buscador mientras escucha, la marca y te avisa apenas alguien la dice. Al detener, el búho vuelve a dormir y queda una grabación completa que puedes escuchar y buscar.
 
 **Arrastrar al ícono:** suelta un audio encima de `Private Squire` y queda un `.txt` al lado del archivo.
 

@@ -29,7 +29,7 @@ EXTENSIONES = {".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".amr",
 
 cola: "queue.Queue[tuple]" = queue.Queue()
 candado = threading.Lock()
-TROZO_S = 30  # la escucha en vivo manda un trozo cada 30 s
+TROZO_S = 10  # la escucha en vivo manda un trozo cada 10 s
 
 # Frases que Whisper inventa cuando no hay nadie hablando
 FANTASMAS = ("amara.org", "gracias por ver", "suscríbete", "subtítulos realizados",
