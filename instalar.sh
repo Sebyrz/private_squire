@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala no_escucho_audios: el comando `transcribir` y la app Transcribir (arrastrar y soltar).
+# Instala private_squire: el comando `transcribir` y la app Transcribir (arrastrar y soltar).
 set -euo pipefail
 
 [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ] || {
@@ -11,7 +11,7 @@ fi
 for p in ffmpeg uv; do command -v "$p" >/dev/null || brew install "$p"; done
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"
-CASA="$HOME/.no_escucho_audios"
+CASA="$HOME/.private_squire"
 BIN="$HOME/.local/bin"
 mkdir -p "$CASA" "$BIN" "$HOME/Applications"
 

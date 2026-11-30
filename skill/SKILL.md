@@ -5,7 +5,7 @@ description: Use when the user asks to transcribe an audio or video file (WhatsA
 
 # Transcribir audios en local
 
-1. Comprueba que existe `~/.local/bin/transcribir`. Si no, dile al usuario que corra `./instalar.sh` del repo no_escucho_audios.
+1. Comprueba que existe `~/.local/bin/transcribir`. Si no, dile al usuario que corra `./instalar.sh` del repo private_squire.
 2. Corre `~/.local/bin/transcribir "<ruta>"` (agrega `--srt` si pide subtítulos, `--tiempos` si pide marcas de tiempo, `--idioma xx` si el idioma es raro).
 3. Lee el `.txt` que queda al lado del audio y entrega lo que pidió: el texto, un resumen o los pendientes.
 

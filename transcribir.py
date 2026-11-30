@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-MODELO = os.environ.get("NEA_MODELO", "mlx-community/whisper-large-v3-turbo")
+MODELO = os.environ.get("SQUIRE_MODELO", "mlx-community/whisper-large-v3-turbo")
 EXTENSIONES = {".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".amr",
                ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".caf", ".aiff"}
 
