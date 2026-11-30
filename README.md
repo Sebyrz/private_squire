@@ -6,7 +6,9 @@ Abres **Private Squire**, arrastras o pegas tus grabaciones (audios de WhatsApp,
 
 En un MacBook Air M5, un audio de 3 minutos queda transcrito en 40 segundos.
 
-<img src="grafica/post.png" width="420" alt="private_squire">
+<img src="grafica/is-listening.png" width="560" alt="private_squire is listening">
+
+<sub>El meme es una parodia sobre una viñeta de Chainsaw Man (Tatsuki Fujimoto). La viñeta no es nuestra y no entra en la licencia MIT; el búho sí.</sub>
 
 ## Qué necesitas
 
