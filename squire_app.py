@@ -27,8 +27,13 @@ ORIGEN = f"http://127.0.0.1:{PUERTO}"
 EXTENSIONES = {".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".amr",
                ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".caf", ".aiff", ".aif"}
 
-cola: "queue.Queue[str]" = queue.Queue()
+cola: "queue.Queue[tuple]" = queue.Queue()
 candado = threading.Lock()
+TROZO_S = 30  # la escucha en vivo manda un trozo cada 30 s
+
+# Frases que Whisper inventa cuando no hay nadie hablando
+FANTASMAS = ("amara.org", "gracias por ver", "suscríbete", "subtítulos realizados",
+             "subtitulado por", "thanks for watching", "thank you for watching")
 
 
 def ficha(id_: str) -> Path:
@@ -41,9 +46,22 @@ def leer(id_: str) -> dict:
 
 def guardar(id_: str, datos: dict) -> None:
     with candado:
-        tmp = ficha(id_).with_suffix(".tmp")
-        tmp.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(ficha(id_))
+        _escribir(id_, datos)
+
+
+def _escribir(id_: str, datos: dict) -> None:
+    tmp = ficha(id_).with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(ficha(id_))
+
+
+def actualizar(id_: str, cambio) -> dict:
+    """Lee, cambia y guarda la ficha sin que otro hilo se cruce."""
+    with candado:
+        d = leer(id_)
+        cambio(d)
+        _escribir(id_, d)
+        return d
 
 
 def duracion(ruta: Path) -> float:
@@ -56,31 +74,82 @@ def duracion(ruta: Path) -> float:
         return 0.0
 
 
+def limpiar(segmentos, desfase=0.0) -> list:
+    out = []
+    for s in segmentos:
+        t = s["text"].strip()
+        if not t or any(f in t.lower() for f in FANTASMAS):
+            continue
+        out.append({"ini": round(s["start"] + desfase, 2), "fin": round(s["end"] + desfase, 2), "texto": t})
+    return out
+
+
 def trabajador() -> None:
     cache = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
     if (cache / ("models--" + MODELO.replace("/", "--"))).exists():
         os.environ["HF_HUB_OFFLINE"] = "1"
     import mlx_whisper
+
+    def transcribir(ruta: Path) -> dict:
+        return mlx_whisper.transcribe(str(ruta), path_or_hf_repo=MODELO, verbose=None,
+                                      condition_on_previous_text=False)
+
     while True:
-        id_ = cola.get()
+        tarea, id_, *extra = cola.get()
         try:
-            d = leer(id_)
-            d["estado"] = "transcribiendo"
-            d["inicio"] = time.time()
-            guardar(id_, d)
-            res = mlx_whisper.transcribe(str(BIBLIO / id_ / d["archivo"]),
-                                         path_or_hf_repo=MODELO, verbose=None)
-            d["segmentos"] = [{"ini": round(s["start"], 2), "fin": round(s["end"], 2),
-                               "texto": s["text"].strip()} for s in res.get("segments", [])]
-            d["texto"] = "\n".join(s["texto"] for s in d["segmentos"])
-            d["idioma"] = res.get("language", "")
-            d["segundos"] = round(time.time() - d["inicio"], 1)
-            d["estado"] = "listo"
-            (BIBLIO / id_ / "transcripcion.txt").write_text(d["texto"] + "\n", encoding="utf-8")
+            if tarea == "todo":
+                def empezar(d):
+                    d["estado"] = "transcribiendo"
+                    d["inicio"] = time.time()
+                d = actualizar(id_, empezar)
+                res = transcribir(BIBLIO / id_ / d["archivo"])
+
+                def terminar(d):
+                    d["segmentos"] = limpiar(res.get("segments", []))
+                    d["texto"] = "\n".join(s["texto"] for s in d["segmentos"])
+                    d["idioma"] = res.get("language", "")
+                    d["segundos"] = round(time.time() - d["inicio"], 1)
+                    d["estado"] = "listo"
+                d = actualizar(id_, terminar)
+                (BIBLIO / id_ / "transcripcion.txt").write_text(d["texto"] + "\n", encoding="utf-8")
+
+            elif tarea == "trozo":  # un pedazo de la escucha en vivo
+                nombre, inicio, silencio = extra
+                segs = [] if silencio else limpiar(transcribir(BIBLIO / id_ / nombre).get("segments", []), inicio)
+
+                def sumar(d):
+                    d["segmentos"] = sorted(d.get("segmentos", []) + segs, key=lambda s: s["ini"])
+                    d["texto"] = "\n".join(s["texto"] for s in d["segmentos"])
+                    d["trozos_listos"] = d.get("trozos_listos", 0) + 1
+                actualizar(id_, sumar)
+
+            elif tarea == "fin":  # junta los trozos en un solo audio para escucharlo después
+                carpeta = BIBLIO / id_
+                partes = sorted(carpeta.glob("parte-*.webm"))
+                if partes:
+                    # concat por filtro: pega los trozos uno tras otro aunque cada uno parta en 0
+                    entradas = [x for p in partes for x in ("-i", str(p))]
+                    filtro = "".join(f"[{i}:a]" for i in range(len(partes))) + f"concat=n={len(partes)}:v=0:a=1[a]"
+                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *entradas, "-filter_complex", filtro,
+                                    "-map", "[a]", "-c:a", "aac", "-b:a", "96k", str(carpeta / "audio.m4a")],
+                                   check=True)
+                    for p in partes:
+                        p.unlink()
+
+                def cerrar(d):
+                    d["archivo"] = "audio.m4a"
+                    d["duracion"] = round(duracion(carpeta / "audio.m4a"), 1) if partes else 0
+                    d["estado"] = "listo"
+                d = actualizar(id_, cerrar)
+                (carpeta / "transcripcion.txt").write_text(d.get("texto", "") + "\n", encoding="utf-8")
         except Exception as e:  # el error queda en la ficha y se ve en la interfaz
-            d["estado"] = "error"
-            d["error"] = str(e)[:300]
-        guardar(id_, d)
+            def fallar(d):
+                d["estado"] = "error"
+                d["error"] = str(e)[:300]
+            try:
+                actualizar(id_, fallar)
+            except Exception:
+                pass
 
 
 def nuevo(nombre: str, cuerpo_a_disco) -> dict:
@@ -96,7 +165,17 @@ def nuevo(nombre: str, cuerpo_a_disco) -> dict:
     d = {"id": id_, "nombre": nombre, "archivo": destino.name, "creado": time.time(),
          "duracion": round(duracion(destino), 1), "estado": "en cola"}
     ficha(id_).write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-    cola.put(id_)
+    cola.put(("todo", id_))
+    return d
+
+
+def nueva_escucha() -> dict:
+    id_ = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+    (BIBLIO / id_).mkdir(parents=True)
+    d = {"id": id_, "nombre": "Escucha " + time.strftime("%d-%m %H:%M"), "archivo": "", "creado": time.time(),
+         "duracion": 0, "estado": "escuchando", "escucha": True, "segmentos": [], "texto": "",
+         "trozos": 0, "trozos_listos": 0}
+    ficha(id_).write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     return d
 
 
@@ -216,6 +295,25 @@ class Manejador(BaseHTTPRequestHandler):
                 if not hechos:
                     return self.json(400, {"error": "No encontré un audio en esa ruta"})
                 return self.json(200, hechos)
+            if ruta == "/api/escucha":
+                return self.json(200, nueva_escucha())
+            m = re.fullmatch(r"/api/escucha/([\w-]+)/trozo", ruta)
+            if m and ficha(m[1]).exists():
+                inicio = float(self.headers.get("X-Inicio", "0"))
+                silencio = self.headers.get("X-Silencio") == "1"
+                largo = int(self.headers.get("Content-Length", "0"))
+                datos = self.rfile.read(largo)
+                d = actualizar(m[1], lambda d: d.update(trozos=d.get("trozos", 0) + 1,
+                                                        duracion=round(inicio + TROZO_S, 1)))
+                nombre = f"parte-{d['trozos']:05d}.webm"
+                (BIBLIO / m[1] / nombre).write_bytes(datos)
+                cola.put(("trozo", m[1], nombre, inicio, silencio))
+                return self.json(200, {"ok": True})
+            m = re.fullmatch(r"/api/escucha/([\w-]+)/fin", ruta)
+            if m and ficha(m[1]).exists():
+                actualizar(m[1], lambda d: d.update(estado="cerrando"))
+                cola.put(("fin", m[1]))
+                return self.json(200, {"ok": True})
             m = re.fullmatch(r"/api/borrar/([\w-]+)", ruta)
             if m and (BIBLIO / m[1]).is_dir():
                 for f in (BIBLIO / m[1]).iterdir():
@@ -236,7 +334,14 @@ def main() -> int:
         if d.get("estado") in ("en cola", "transcribiendo"):
             d["estado"] = "en cola"
             guardar(d["id"], d)
-            cola.put(d["id"])
+            cola.put(("todo", d["id"]))
+        elif d.get("estado") in ("escuchando", "cerrando"):  # escucha cortada: se transcribe lo que alcanzó a llegar
+            d["estado"] = "cerrando"
+            guardar(d["id"], d)
+            for i, p in enumerate(sorted((BIBLIO / d["id"]).glob("parte-*.webm"))):
+                if i >= d.get("trozos_listos", 0):
+                    cola.put(("trozo", d["id"], p.name, i * TROZO_S, False))
+            cola.put(("fin", d["id"]))
     try:
         servidor = ThreadingHTTPServer(("127.0.0.1", PUERTO), Manejador)
     except OSError:

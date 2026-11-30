@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>private_squire</title>
-<link rel="icon" href="buho.svg">
+<link rel="icon" id="icono" href="buho-duerme.svg">
 <style>
 @font-face{font-family:"Pixel";src:url(fonts/PressStart2P-Regular.ttf)}
 :root{--fondo:#0E2216;--panel:#081810;--linea:#030805;--verde:#36E0E8;--verde2:#1F5C36;--naranjo:#36E0E8;--ambar:#9BF3F7;--crema:#E8F1EA;--gris:#8FAE98}
@@ -61,6 +61,22 @@ mark{background:var(--naranjo);color:var(--linea);padding:0 2px}
 .acciones{display:flex;flex-wrap:wrap;gap:4px;margin:0 -6px 14px}
 .texto .trozo.ahora{color:var(--ambar)}
 .vacio{text-align:center;padding:50px 20px;color:var(--gris)}
+#escucha.vivo{position:sticky;top:12px;z-index:5;box-shadow:0 0 0 4px var(--linea),0 0 0 8px #FF5D5D}
+#buho.vivo{animation:late 1.2s steps(2) infinite}
+#estado-buho.vivo{color:#FF8A8A;font-weight:700}
+#escucha{padding:22px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:34px}
+#escucha .info{flex:1;min-width:260px;color:var(--gris);font-size:15px}
+#escucha .info b{color:var(--crema)}
+#escucha label{display:flex;gap:10px;align-items:center;margin-top:8px;color:var(--crema);cursor:pointer}
+#escucha input[type=checkbox]{width:18px;height:18px;accent-color:var(--verde)}
+.btn.rojo{background:#FF5D5D}
+.punto{display:inline-block;width:14px;height:14px;background:#FF5D5D;margin-right:10px;animation:late 1s steps(2) infinite}
+@keyframes late{50%{opacity:.15}}
+.medidor{display:flex;gap:16px;margin-top:10px;font-size:13px;color:var(--gris)}
+.medidor span{display:flex;align-items:center;gap:8px}
+.medidor i{display:block;width:110px;height:10px;background:var(--linea);position:relative}
+.medidor i b{position:absolute;left:0;top:0;bottom:0;background:var(--verde);width:0}
+.chip.vivo{background:#FF5D5D}
 .vacio img{width:120px;image-rendering:pixelated;display:block;margin:0 auto 18px}
 #aviso{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--crema);color:var(--linea);padding:14px 20px;
   box-shadow:0 0 0 4px var(--linea);font-weight:600;display:none;max-width:90vw}
@@ -71,10 +87,10 @@ footer button{background:none;border:0;color:var(--gris);text-decoration:underli
 <body>
 <main>
   <header>
-    <img src="buho.svg" alt="">
+    <img src="buho-duerme.svg" alt="" id="buho">
     <div>
       <h1 class="px">private<b>_</b>squire</h1>
-      <p>Tus audios a texto. Todo se queda en este Mac.</p>
+      <p id="estado-buho">El búho duerme: no está escuchando nada. Tus audios a texto, todo se queda en este Mac.</p>
     </div>
   </header>
 
@@ -83,6 +99,20 @@ footer button{background:none;border:0;color:var(--gris);text-decoration:underli
     <p>o <button class="btn" id="elegir" type="button">ELEGIR ARCHIVOS</button> o pégalos con <b>⌘V</b></p>
     <small>Audios de WhatsApp, notas de voz, reuniones grabadas, videos.</small>
     <input id="archivos" type="file" multiple accept="audio/*,video/*,.opus,.ogg,.m4a,.amr" hidden>
+  </div>
+
+  <div id="escucha" class="marco">
+    <div id="esc-quieto" style="display:contents">
+      <button class="btn rojo" id="activar" type="button">● ACTIVAR ESCUCHA</button>
+      <div class="info"><b>Escucha en vivo.</b> Tu micrófono y, si quieres, el audio de una pestaña de Chrome (Meet, YouTube, una llamada). El texto aparece cada 30 segundos.
+        <label><input type="checkbox" id="con-pestana" checked> Sumar el audio de una pestaña o del computador</label></div>
+    </div>
+    <div id="esc-activo" style="display:none;flex:1;align-items:center;gap:20px;flex-wrap:wrap">
+      <div class="info"><div class="px" style="font-size:14px;color:var(--crema)"><span class="punto"></span>ESCUCHANDO <span id="esc-reloj">0:00</span></div>
+        <div id="esc-guardado" style="margin-top:6px;color:var(--crema)">Escuchando. Guarda un trozo cada 30 segundos.</div>
+        <div class="medidor"><span>Micrófono <i><b id="m-mic"></b></i></span><span id="m-pes-c">Pestaña <i><b id="m-pes"></b></i></span></div></div>
+      <button class="btn" id="detener" type="button">■ DETENER</button>
+    </div>
   </div>
 
   <div id="buscar" class="marco">
@@ -118,6 +148,8 @@ function resaltar(texto, palabras){
 }
 
 function chip(d){
+  if(d.estado==="escuchando") return `<span class="chip vivo">EN VIVO</span>`;
+  if(d.estado==="cerrando") return `<span class="chip trab">CERRANDO</span>`;
   if(d.estado==="listo") return `<span class="chip">LISTO</span>`;
   if(d.estado==="transcribiendo") return `<span class="chip trab">ESCRIBIENDO</span>`;
   if(d.estado==="error") return `<span class="chip error">ERROR</span>`;
@@ -138,7 +170,7 @@ function pintar(){
   $("#cuenta").textContent = !items.length ? "" : palabras.length
     ? `${visibles.length} de ${items.length} grabaciones dicen “${q.trim()}”`
     : `${items.length} grabacion${items.length===1?"":"es"}`;
-  if(!items.length){ $("#lista").innerHTML = `<div class="vacio"><img src="buho.svg" alt="">Tu escudero espera su primera grabación.</div>`; return; }
+  if(!items.length){ $("#lista").innerHTML = `<div class="vacio"><img src="buho-duerme.svg" alt="">El búho espera su primera grabación.</div>`; return; }
   if(!visibles.length){ $("#lista").innerHTML = `<div class="vacio">Nada dice “${esc(q.trim())}”. Prueba con otra palabra.</div>`; return; }
   $("#lista").innerHTML = visibles.map(d => {
     let trozos = "";
@@ -158,6 +190,11 @@ function pintar(){
 }
 
 function detalle(d, palabras){
+  if(d.estado==="escuchando"||d.estado==="cerrando"){
+    const lineas = (d.segmentos||[]).map(s => `<div class="trozo"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</div>`).join("");
+    return `<div class="detalle"><div class="texto">${lineas || ""}</div>
+      <div class="meta" style="margin-top:10px">${d.estado==="escuchando" ? "Escuchando. El texto aparece cada 30 segundos." : "Juntando el audio. Queda listo en unos segundos."}</div></div>`;
+  }
   if(d.estado!=="listo") return `<div class="detalle">${d.estado==="error"?"No se pudo transcribir.":"Tu escudero está escribiendo. Aparece aquí cuando termine."}
     <div class="acciones" style="margin-top:12px"><button class="btn chico" data-borrar="${d.id}">BORRAR</button></div></div>`;
   return `<div class="detalle">
@@ -236,7 +273,111 @@ document.addEventListener("timeupdate", e => {
 }, true);
 
 cargar();
-setInterval(() => { if(items.some(d => d.estado==="en cola"||d.estado==="transcribiendo")) cargar(); }, 1500);
+setInterval(() => { if(items.some(d => ["en cola","transcribiendo","escuchando","cerrando"].includes(d.estado))) cargar(); }, 1500);
+
+// ---------- Escucha en vivo ----------
+const TROZO_MS = Number(localStorage.getItem("trozoMs")) || 30000;  // se puede acortar para probar
+let oido = null;  // {id, ctx, dest, fuentes, rec, inicioTrozo, t0, pico, timer}
+
+function medir(analizador){
+  const buf = new Float32Array(analizador.fftSize);
+  analizador.getFloatTimeDomainData(buf);
+  let suma = 0; for(const v of buf) suma += v*v;
+  return Math.sqrt(suma/buf.length);
+}
+
+async function activar(){
+  let mic = null, pes = null;
+  try { mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ aviso("No tengo permiso para el micrófono. Sigo solo con la pestaña."); }
+  if($("#con-pestana").checked){
+    try {
+      pes = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, systemAudio:"include", selfBrowserSurface:"exclude"});
+      if(!pes.getAudioTracks().length){ pes.getTracks().forEach(t=>t.stop()); pes = null;
+        aviso("No llegó audio: al elegir la pestaña, activa “Compartir audio”."); }
+    } catch(e){ pes = null; }
+  }
+  if(!mic && !pes) return aviso("No hay nada que escuchar: da permiso al micrófono o comparte una pestaña con audio.");
+
+  const ctx = new AudioContext(), dest = ctx.createMediaStreamDestination(), fuentes = {};
+  for(const [nombre, flujo] of [["mic", mic], ["pes", pes]]){
+    if(!flujo) continue;
+    const src = ctx.createMediaStreamSource(new MediaStream(flujo.getAudioTracks()));
+    const an = ctx.createAnalyser(); an.fftSize = 1024;
+    src.connect(an); src.connect(dest);
+    fuentes[nombre] = {flujo, an};
+  }
+  if(pes) pes.getVideoTracks()[0].onended = () => aviso("Dejaste de compartir la pestaña. Sigo con el micrófono.");
+  $("#m-pes-c").style.display = pes ? "flex" : "none";
+
+  const d = await (await fetch("/api/escucha",{method:"POST"})).json();
+  oido = {id:d.id, ctx, dest, fuentes, t0:Date.now(), pico:0};
+  abierto = d.id; q = ""; $("#q").value = "";
+  $("#esc-quieto").style.display = "none"; $("#esc-activo").style.display = "flex";
+  modoVivo(true);
+  oido.timer = setInterval(() => {
+    $("#esc-reloj").textContent = reloj((Date.now()-oido.t0)/1000);
+    if(oido.guardados) $("#esc-guardado").textContent =
+      `Guardado hace ${Math.round((Date.now()-oido.ultimo)/1000)} s · ${oido.guardados} trozo${oido.guardados>1?"s":""} guardado${oido.guardados>1?"s":""} en tu Mac`;
+    for(const [n, f] of Object.entries(oido.fuentes)){
+      const nivel = medir(f.an); oido.pico = Math.max(oido.pico, nivel);
+      const b = $(n==="mic" ? "#m-mic" : "#m-pes"); if(b) b.style.width = Math.min(100, nivel*400) + "%";
+    }
+  }, 120);
+  nuevoTrozo();
+  await cargar();
+}
+
+function nuevoTrozo(){
+  if(!oido) return;
+  const tipo = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+  const rec = new MediaRecorder(oido.dest.stream, {mimeType:tipo}), datos = [];
+  const inicio = (Date.now() - oido.t0) / 1000;
+  oido.pico = 0;
+  rec.ondataavailable = e => e.data.size && datos.push(e.data);
+  rec.onstop = async () => {
+    const silencio = oido ? oido.pico < 0.004 : false, id = rec._id;
+    if(oido && oido.id === id) nuevoTrozo();           // el siguiente parte al tiro, sin hueco
+    const r = await fetch(`/api/escucha/${id}/trozo`, {method:"POST", body:new Blob(datos,{type:tipo}),
+      headers:{"X-Inicio":inicio.toFixed(2), "X-Silencio":silencio ? "1" : "0"}}).catch(() => null);
+    if(oido && oido.id === id){
+      if(r && r.ok){ oido.guardados = (oido.guardados||0) + 1; oido.ultimo = Date.now(); }
+      else $("#esc-guardado").textContent = "⚠ No pude guardar el último trozo. ¿Se cerró private_squire?";
+    }
+    if(rec._ultimo){ await fetch(`/api/escucha/${id}/fin`,{method:"POST"}); cargar(); }
+  };
+  rec._id = oido.id;
+  rec.start();
+  oido.rec = rec;
+  oido.corte = setTimeout(() => rec.state === "recording" && rec.stop(), TROZO_MS);
+}
+
+function modoVivo(si){
+  $("#escucha").classList.toggle("vivo", si);
+  $("#buho").src = si ? "buho-escucha.svg" : "buho-duerme.svg";
+  $("#buho").classList.toggle("vivo", si);
+  $("#icono").href = si ? "buho-escucha.svg" : "buho-duerme.svg";
+  $("#estado-buho").classList.toggle("vivo", si);
+  $("#estado-buho").textContent = si ? "● El búho está escuchando y guardando." : "El búho duerme: no está escuchando nada. Tus audios a texto, todo se queda en este Mac.";
+  document.title = si ? "● Escuchando · private_squire" : "private_squire";
+  if(!si) $("#esc-guardado").textContent = "Escuchando. Guarda un trozo cada 30 segundos.";
+}
+
+function detener(){
+  if(!oido) return;
+  const e = oido; oido = null;
+  clearTimeout(e.corte); clearInterval(e.timer);
+  e.rec._ultimo = true;
+  if(e.rec.state === "recording") e.rec.stop();
+  setTimeout(() => { Object.values(e.fuentes).forEach(f => f.flujo.getTracks().forEach(t => t.stop())); e.ctx.close(); }, 300);
+  $("#esc-activo").style.display = "none"; $("#esc-quieto").style.display = "contents";
+  modoVivo(false);
+  aviso("Listo. Tu escudero termina de escribir lo último.");
+}
+
+$("#activar").onclick = activar;
+$("#detener").onclick = detener;
+window.addEventListener("beforeunload", e => { if(oido){ e.preventDefault(); e.returnValue = ""; } });
 window.addEventListener("focus", cargar);
 </script>
 </body>

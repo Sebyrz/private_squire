@@ -31,6 +31,8 @@ cd private_squire
 - Clic en una frase: el audio salta a ese segundo. Puedes copiar el texto o descargarlo en .txt.
 - La biblioteca vive en `~/.private_squire/biblioteca`, fuera de iCloud.
 
+**Activar escucha (en vivo):** aprieta **● ACTIVAR ESCUCHA**. Escucha tu micrófono y, si dejas marcada la opción, el audio de una pestaña de Chrome (Meet, YouTube, una llamada): Chrome te pide elegir la pestaña y hay que activar *Compartir audio*. Mientras escucha, el búho se despierta con un punto rojo, el marco se pone rojo y la pestaña dice "● Escuchando". Cada 30 segundos guarda un trozo en tu Mac y el texto va apareciendo. Al detener, el búho vuelve a dormir y queda una grabación completa que puedes escuchar y buscar.
+
 **Arrastrar al ícono:** suelta un audio encima de `Private Squire` y queda un `.txt` al lado del archivo.
 
 **Con terminal:**
@@ -52,7 +54,8 @@ Lee .opus, .ogg, .m4a, .mp3, .wav, .mp4, .mov y todo lo que ffmpeg entienda. Det
 
 ## Lo que no hace (todavía)
 
-- No graba reuniones en vivo: transcribe archivos. Si grabas la reunión, después la transcribe.
+- El audio de todo el computador (no de una pestaña) depende de tu versión de Chrome y macOS. Lo seguro es compartir la pestaña de Meet.
+- Si escuchas con parlantes, el micrófono también capta lo que suena: mejor con audífonos.
 - No separa quién habla.
 - La interfaz queda corriendo en segundo plano. Para apagarla: `pkill -f squire_app.py`.
 - La primera transcripción después de abrirla tarda unos 30 s más mientras carga el modelo.
