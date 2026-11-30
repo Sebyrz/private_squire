@@ -132,7 +132,7 @@ footer button{background:none;border:0;color:var(--gris);text-decoration:underli
   <div id="cuenta"></div>
   <div id="lista"></div>
 
-  <footer>Tus grabaciones están en tu Mac. <button id="carpeta">Abrir la carpeta</button></footer>
+  <footer>Solo se guarda el texto con sus minutos: el audio se borra apenas se transcribe. <button id="carpeta">Abrir la carpeta</button></footer>
 </main>
 <div id="aviso"></div>
 
@@ -203,18 +203,20 @@ function detalle(d, palabras){
   if(d.estado==="escuchando"||d.estado==="cerrando"){
     const lineas = (d.segmentos||[]).map(s => `<div class="trozo"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</div>`).join("");
     return `<div class="detalle"><div class="texto">${lineas || ""}</div>
-      <div class="meta" style="margin-top:10px">${d.estado==="escuchando" ? "Escuchando. Mira el visor de arriba." : "Juntando el audio. Queda listo en unos segundos."}</div></div>`;
+      <div class="meta" style="margin-top:10px">${d.estado==="escuchando" ? "Escuchando. Mira el visor de arriba." : "Terminando de escribir lo último."}</div></div>`;
   }
   if(d.estado!=="listo") return `<div class="detalle">${d.estado==="error"?"No se pudo transcribir.":"Tu escudero está escribiendo. Aparece aquí cuando termine."}
     <div class="acciones" style="margin-top:12px"><button class="btn chico" data-borrar="${d.id}">BORRAR</button></div></div>`;
   return `<div class="detalle">
-    <audio controls preload="metadata" src="/api/audio/${d.id}" id="a-${d.id}"></audio>
+    ${d.archivo ? `<audio controls preload="metadata" src="/api/audio/${d.id}" id="a-${d.id}"></audio>` : ""}
     <div class="acciones">
       <button class="btn chico" data-copiar="${d.id}">COPIAR TEXTO</button>
       <a class="btn chico" href="/api/txt/${d.id}" style="text-decoration:none;color:var(--linea);display:inline-block">DESCARGAR .TXT</a>
       <button class="btn chico" data-borrar="${d.id}">BORRAR</button>
     </div>
-    <div class="texto">${(d.segmentos||[]).map(s => `<button class="trozo" data-id="${d.id}" data-ini="${s.ini}"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</button>`).join("")}</div>
+    <div class="texto">${(d.segmentos||[]).map(s => d.archivo
+      ? `<button class="trozo" data-id="${d.id}" data-ini="${s.ini}"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</button>`
+      : `<div class="trozo"><span class="t">${reloj(s.ini)}</span>${resaltar(s.texto,palabras)}</div>`).join("")}</div>
   </div>`;
 }
 
@@ -262,11 +264,12 @@ $("#lista").addEventListener("click", async e => {
   if(t.dataset.abrir){ abierto = abierto===t.dataset.abrir ? null : t.dataset.abrir; return pintar(); }
   if(t.dataset.ini){
     const id = t.dataset.id; if(abierto!==id){ abierto=id; pintar(); }
-    const a = $(`#a-${id}`); if(!a) return;
+    const a = $(`#a-${id}`); if(!a) return;  // sin audio guardado no hay a dónde saltar
     a.currentTime = parseFloat(t.dataset.ini); a.play();
     return;
   }
-  if(t.dataset.copiar){ const d = items.find(x=>x.id===t.dataset.copiar); await navigator.clipboard.writeText(d.texto||""); return aviso("Texto copiado."); }
+  if(t.dataset.copiar){ const d = items.find(x=>x.id===t.dataset.copiar);
+    await navigator.clipboard.writeText((d.segmentos||[]).map(s => `[${reloj(s.ini)}] ${s.texto}`).join("\n")); return aviso("Texto copiado, con sus minutos."); }
   if(t.dataset.borrar){
     const d = items.find(x=>x.id===t.dataset.borrar);
     if(!confirm(`¿Borrar “${d.nombre}” y su transcripción? No se puede deshacer.`)) return;
@@ -345,7 +348,7 @@ async function activar(){
     oido.timer = setInterval(() => {
       $("#esc-reloj").textContent = reloj((Date.now()-oido.t0)/1000);
       if(oido.guardados) $("#esc-guardado").textContent =
-        `Guardado hace ${Math.round((Date.now()-oido.ultimo)/1000)} s · ${oido.guardados} trozo${oido.guardados>1?"s":""} en tu Mac`;
+        `Texto guardado hace ${Math.round((Date.now()-oido.ultimo)/1000)} s · ${oido.guardados} trozo${oido.guardados>1?"s":""} · el audio no se guarda`;
       for(const [n, f] of Object.entries(oido.fuentes)){
         const nivel = medir(f.an); oido.pico = Math.max(oido.pico, nivel);
         const b = $(n==="mic" ? "#m-mic" : "#m-pes"); if(b) b.style.width = Math.min(100, nivel*400) + "%";
@@ -393,7 +396,7 @@ function nuevoTrozo(){
       if(r && r.ok){ oido.guardados = (oido.guardados||0) + 1; oido.ultimo = Date.now(); }
       else $("#esc-guardado").textContent = "⚠ No pude guardar el último trozo. ¿Se cerró private_squire?";
     }
-    if(rec._ultimo){ await fetch(`/api/escucha/${id}/fin`,{method:"POST"}); cargar(); }
+    if(rec._ultimo){ await fetch(`/api/escucha/${id}/fin`,{method:"POST", headers:{"X-Duracion": String(rec._dur || 0)}}); cargar(); }
   };
   rec._id = oido.id;
   rec.start();
@@ -416,7 +419,7 @@ function detener(){
   if(!oido) return;
   const e = oido; oido = null;
   clearTimeout(e.corte); clearInterval(e.timer);
-  e.rec._ultimo = true;
+  e.rec._ultimo = true; e.rec._dur = (Date.now() - e.t0) / 1000;
   if(e.rec.state === "recording") e.rec.stop();
   setTimeout(() => { Object.values(e.fuentes).forEach(f => f.flujo.getTracks().forEach(t => t.stop())); e.ctx.close(); }, 300);
   $("#esc-activo").style.display = "none"; $("#esc-quieto").style.display = "contents";

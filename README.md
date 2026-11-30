@@ -2,7 +2,7 @@
 
 Tu escudero privado: transcribe audios y videos en tu Mac. Sin internet, sin cuenta y sin suscripción. El audio no sale de tu computador.
 
-Abres **Private Squire**, arrastras o pegas tus grabaciones (audios de WhatsApp, notas de voz, reuniones, videos) y tu escudero las escribe. Después buscas cualquier palabra en todas tus transcripciones y, con un clic en la frase, el audio salta a ese momento.
+Abres **Private Squire**, arrastras o pegas tus grabaciones (audios de WhatsApp, notas de voz, reuniones, videos) y tu escudero las escribe. Después buscas cualquier palabra en todas tus transcripciones. Solo guarda el texto con sus minutos: el audio se borra apenas se transcribe.
 
 En un MacBook Air M5, un audio de 3 minutos queda transcrito en 40 segundos.
 
@@ -28,10 +28,10 @@ cd private_squire
 
 - Arrastra los audios, elígelos o pégalos con ⌘V (cópialos en el Finder con ⌘C). También puedes pegar la ruta de un archivo.
 - **Buscar:** escribe una palabra y te muestra cada grabación y cada frase donde aparece, sin importar los tildes.
-- Clic en una frase: el audio salta a ese segundo. Puedes copiar el texto o descargarlo en .txt.
-- La biblioteca vive en `~/.private_squire/biblioteca`, fuera de iCloud.
+- Cada frase trae su minuto. Puedes copiar el texto o descargarlo en .txt, con los minutos.
+- La biblioteca vive en `~/.private_squire/biblioteca`, fuera de iCloud, y guarda solo texto. Si quieres conservar el audio para volver a escucharlo, abre la app con `SQUIRE_GUARDAR_AUDIO=1 squire`.
 
-**Activar escucha (en vivo):** aprieta **● ACTIVAR ESCUCHA**. Escucha tu micrófono y, si dejas marcada la opción, el audio de una pestaña de Chrome (Meet, YouTube, una llamada): Chrome te pide elegir la pestaña y hay que activar *Compartir audio*. Mientras escucha, el búho se despierta con un punto rojo, el marco se pone rojo y la pestaña dice "● Escuchando". Cada 10 segundos guarda un trozo en tu Mac y las palabras van apareciendo en un visor en vivo. Si escribes una palabra en el buscador mientras escucha, la marca y te avisa apenas alguien la dice. Al detener, el búho vuelve a dormir y queda una grabación completa que puedes escuchar y buscar.
+**Activar escucha (en vivo):** aprieta **● ACTIVAR ESCUCHA**. Escucha tu micrófono y, si dejas marcada la opción, el audio de una pestaña de Chrome (Meet, YouTube, una llamada): Chrome te pide elegir la pestaña y hay que activar *Compartir audio*. Mientras escucha, el búho se despierta con un punto rojo, el marco se pone rojo y la pestaña dice "● Escuchando". Cada 10 segundos guarda un trozo en tu Mac y las palabras van apareciendo en un visor en vivo. Si escribes una palabra en el buscador mientras escucha, la marca y te avisa apenas alguien la dice. Al detener, el búho vuelve a dormir y queda la transcripción completa con sus minutos.
 
 **Arrastrar al ícono:** suelta un audio encima de `Private Squire` y queda un `.txt` al lado del archivo.
 

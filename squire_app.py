@@ -23,6 +23,9 @@ PUERTO = int(os.environ.get("SQUIRE_PUERTO", "8765"))
 MODELO = os.environ.get("SQUIRE_MODELO", "mlx-community/whisper-large-v3-turbo")
 BIBLIO = Path(os.environ.get("SQUIRE_BIBLIO", Path.home() / ".private_squire" / "biblioteca"))
 UI = Path(__file__).resolve().parent / "ui"
+# Solo se guarda el texto con sus minutos: el audio se borra apenas se transcribe.
+# SQUIRE_GUARDAR_AUDIO=1 lo conserva (para poder volver a escucharlo).
+GUARDAR_AUDIO = os.environ.get("SQUIRE_GUARDAR_AUDIO") == "1"
 ORIGEN = f"http://127.0.0.1:{PUERTO}"
 EXTENSIONES = {".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".amr",
                ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".caf", ".aiff", ".aif"}
@@ -84,6 +87,18 @@ def limpiar(segmentos, desfase=0.0) -> list:
     return out
 
 
+def con_minutos(segmentos) -> str:
+    def hms(t):
+        t = int(t)
+        return f"{t // 3600:02d}:{t % 3600 // 60:02d}:{t % 60:02d}"
+    return "\n".join(f"[{hms(s['ini'])}] {s['texto']}" for s in segmentos)
+
+
+def soltar_audio(ruta: Path) -> None:
+    if not GUARDAR_AUDIO and ruta.is_file():
+        ruta.unlink()
+
+
 def trabajador() -> None:
     cache = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
     if (cache / ("models--" + MODELO.replace("/", "--"))).exists():
@@ -111,11 +126,15 @@ def trabajador() -> None:
                     d["segundos"] = round(time.time() - d["inicio"], 1)
                     d["estado"] = "listo"
                 d = actualizar(id_, terminar)
-                (BIBLIO / id_ / "transcripcion.txt").write_text(d["texto"] + "\n", encoding="utf-8")
+                (BIBLIO / id_ / "transcripcion.txt").write_text(con_minutos(d["segmentos"]) + "\n", encoding="utf-8")
+                if not GUARDAR_AUDIO:
+                    soltar_audio(BIBLIO / id_ / d["archivo"])
+                    actualizar(id_, lambda d: d.update(archivo=""))
 
             elif tarea == "trozo":  # un pedazo de la escucha en vivo
                 nombre, inicio, silencio = extra
                 segs = [] if silencio else limpiar(transcribir(BIBLIO / id_ / nombre).get("segments", []), inicio)
+                soltar_audio(BIBLIO / id_ / nombre)
 
                 def sumar(d):
                     d["segmentos"] = sorted(d.get("segmentos", []) + segs, key=lambda s: s["ini"])
@@ -123,25 +142,27 @@ def trabajador() -> None:
                     d["trozos_listos"] = d.get("trozos_listos", 0) + 1
                 actualizar(id_, sumar)
 
-            elif tarea == "fin":  # junta los trozos en un solo audio para escucharlo después
+            elif tarea == "fin":  # cierra la escucha; si se guarda audio, junta los trozos en uno
                 carpeta = BIBLIO / id_
                 partes = sorted(carpeta.glob("parte-*.webm"))
-                if partes:
+                if partes and GUARDAR_AUDIO:
                     # concat por filtro: pega los trozos uno tras otro aunque cada uno parta en 0
                     entradas = [x for p in partes for x in ("-i", str(p))]
                     filtro = "".join(f"[{i}:a]" for i in range(len(partes))) + f"concat=n={len(partes)}:v=0:a=1[a]"
                     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *entradas, "-filter_complex", filtro,
                                     "-map", "[a]", "-c:a", "aac", "-b:a", "96k", str(carpeta / "audio.m4a")],
                                    check=True)
-                    for p in partes:
-                        p.unlink()
+                for p in partes:
+                    p.unlink()
+                dur = extra[0] if extra else None
 
                 def cerrar(d):
-                    d["archivo"] = "audio.m4a"
-                    d["duracion"] = round(duracion(carpeta / "audio.m4a"), 1) if partes else 0
+                    d["archivo"] = "audio.m4a" if (carpeta / "audio.m4a").exists() else ""
+                    if dur:
+                        d["duracion"] = round(dur, 1)
                     d["estado"] = "listo"
                 d = actualizar(id_, cerrar)
-                (carpeta / "transcripcion.txt").write_text(d.get("texto", "") + "\n", encoding="utf-8")
+                (carpeta / "transcripcion.txt").write_text(con_minutos(d.get("segmentos", [])) + "\n", encoding="utf-8")
         except Exception as e:  # el error queda en la ficha y se ve en la interfaz
             def fallar(d):
                 d["estado"] = "error"
@@ -217,13 +238,13 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta == "/api/lista":
             return self.json(200, todas())
         m = re.fullmatch(r"/api/audio/([\w-]+)", ruta)
-        if m and (BIBLIO / m[1] / "ficha.json").exists():
+        if m and (BIBLIO / m[1] / "ficha.json").exists() and leer(m[1]).get("archivo"):
             return self.audio(BIBLIO / m[1] / leer(m[1])["archivo"])
         m = re.fullmatch(r"/api/txt/([\w-]+)", ruta)
         if m and (BIBLIO / m[1] / "ficha.json").exists():
             d = leer(m[1])
             nombre = Path(d["nombre"]).stem + ".txt"
-            return self.responder(200, (d.get("texto", "") + "\n").encode(), "text/plain; charset=utf-8",
+            return self.responder(200, (con_minutos(d.get("segmentos", [])) + "\n").encode(), "text/plain; charset=utf-8",
                                   {"Content-Disposition": f"attachment; filename*=UTF-8''{nombre}"})
         archivo = (UI / ruta.lstrip("/")).resolve() if ruta != "/" else UI / "index.html"
         if UI in archivo.parents or archivo == UI / "index.html":
@@ -312,7 +333,11 @@ class Manejador(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/api/escucha/([\w-]+)/fin", ruta)
             if m and ficha(m[1]).exists():
                 actualizar(m[1], lambda d: d.update(estado="cerrando"))
-                cola.put(("fin", m[1]))
+                try:
+                    dur = float(self.headers.get("X-Duracion", ""))
+                except ValueError:
+                    dur = None
+                cola.put(("fin", m[1], dur))
                 return self.json(200, {"ok": True})
             m = re.fullmatch(r"/api/borrar/([\w-]+)", ruta)
             if m and (BIBLIO / m[1]).is_dir():
