@@ -16,7 +16,7 @@ BIN="$HOME/.local/bin"
 mkdir -p "$CASA" "$BIN" "$HOME/Applications"
 
 echo "Instalando Whisper para Apple (mlx-whisper)..."
-uv venv --quiet --python 3.12 "$CASA/venv"
+[ -x "$CASA/venv/bin/python" ] || uv venv --quiet --python 3.12 "$CASA/venv"
 uv pip install --quiet --python "$CASA/venv/bin/python" mlx-whisper
 cp "$AQUI/transcribir.py" "$AQUI/squire_app.py" "$CASA/"
 rm -rf "$CASA/ui" && cp -R "$AQUI/ui" "$CASA/ui"
